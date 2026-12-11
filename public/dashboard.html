@@ -163,12 +163,14 @@
   #print-area { display: none; }
   @page { size: A4; margin: 14mm; }
   @media print {
-    body * { visibility: hidden; }
-    #print-area, #print-area * { visibility: visible; }
+    /* 인쇄 영역 외 모든 요소를 레이아웃에서 제거 (visibility만 숨기면 높이가 남아 빈 페이지가 생김) */
+    html, body { margin: 0 !important; padding: 0 !important; height: auto !important; min-height: 0 !important; overflow: visible !important; background: #fff !important; }
+    body > *:not(#print-area) { display: none !important; }
     #print-area {
-      display: block; position: absolute; left: 0; top: 0; width: 100%; margin: 0; padding: 0;
+      display: block !important; position: static !important; width: 100%; margin: 0; padding: 0;
     }
-    #print-area .paper-form { box-shadow: none; max-width: 100%; border: 1.5px solid #000; }
+    #print-area .paper-form { box-shadow: none; max-width: 100%; border: 1.5px solid #000; margin: 0 !important; page-break-inside: avoid; break-inside: avoid; }
+    #print-area > *:last-child { page-break-after: avoid; break-after: avoid; }
   }
 </style>
 </head>
@@ -1523,7 +1525,8 @@
     listEl.innerHTML = data.documents.map((d) => {
       const code = d.approval_doc_types ? d.approval_doc_types.code : 'vacation';
       const renderer = FORM_RENDERERS[code];
-      const formHtml = renderer ? renderer(d.content, false, d.steps) : '';
+      let formHtml = '';
+      try { formHtml = renderer ? renderer(d.content, false, d.steps) : ''; } catch (e) { formHtml = '<div class="empty">문서 양식을 표시하지 못했습니다.</div>'; }
       printStore['history-' + d.id] = formHtml;
       const drafterName = d.approval_employees ? d.approval_employees.name : '';
       return `

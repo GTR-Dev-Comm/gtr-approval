@@ -52,7 +52,8 @@ module.exports = async (req, res) => {
       .select('id, title, content, status, created_at, updated_at, doc_type_id, drafter_id, fulfillment_status, fulfilled_at, approval_doc_types(name, code), approval_employees(name, department_id)')
       .in('status', ['approved', 'rejected']);
     if (docTypeId) query = query.eq('doc_type_id', docTypeId);
-    const { data } = await query;
+    const { data, error: qErr } = await query;
+    if (qErr) return res.status(500).json({ error: '완료 문서 조회 오류: ' + qErr.message });
     documents = (data || []).filter((d) => {
       if (hasBroadAccess) return true;
       return d.approval_employees && scopeDeptIds.includes(d.approval_employees.department_id);
@@ -65,7 +66,8 @@ module.exports = async (req, res) => {
       .eq('drafter_id', payload.sub)
       .in('status', ['approved', 'rejected']);
     if (docTypeId) myQuery = myQuery.eq('doc_type_id', docTypeId);
-    const { data: myDocs } = await myQuery;
+    const { data: myDocs, error: myErr } = await myQuery;
+    if (myErr) return res.status(500).json({ error: '완료 문서 조회 오류: ' + myErr.message });
 
     const { data: actedSteps } = await supabase
       .from('approval_steps')
@@ -86,7 +88,8 @@ module.exports = async (req, res) => {
   }
 
   documents = documents.filter(isTrulyDone);
-  documents.sort((a, b) => new Date(b.updated_at || b.created_at) - new Date(a.updated_at || a.created_at));
+  const doneAt = (d) => new Date(d.fulfilled_at || d.updated_at || d.created_at);
+  documents.sort((a, b) => doneAt(b) - doneAt(a));
 
   const docIds = documents.map((d) => d.id);
   let stepsByDoc = {};
